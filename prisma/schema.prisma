@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Store {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  code      String     @unique
+  address   String
+  phone     String
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  users     User[]
+  customers Customer[]
+  visits    Visit[]
+  sales     Sale[]
+}
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         String     @default("SALESPERSON") // ADMIN, SALESPERSON
+  storeId      String?
+  isActive     Boolean    @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  store        Store?     @relation(fields: [storeId], references: [id], onDelete: SetNull)
+
+  visitsRegistered    Visit[]             @relation("RegisteredBy")
+  assignedVisits      Visit[]             @relation("VisitSalesperson")
+  assignedCustomers   Customer[]          @relation("AssignedSalesperson")
+  followUps           FollowUp[]
+  sales               Sale[]
+  assignmentsGiven    AssignmentHistory[] @relation("AssignedBy")
+  assignmentsPrevious AssignmentHistory[] @relation("PreviousSalesperson")
+  assignmentsNew      AssignmentHistory[] @relation("NewSalesperson")
+  auditLogs           AuditLog[]
+}
+
+model Customer {
+  id                    String     @id @default(cuid())
+  name                  String
+  phone                 String     @unique
+  alternatePhone        String?
+  email                 String?
+  siteAddress           String?
+  billingAddress        String?
+  architect             String?
+  kitchenVendor         String?
+  builderProject        String?
+  preferredContact      String     @default("Call") // Call, WhatsApp, Email
+  consentGiven          Boolean    @default(true)
+  notes                 String?
+  currentStatus         String     @default("New") // New, Contact Pending, Interested, Negotiating, Follow-up Scheduled, Purchased, Lost, No Response
+  lostReason            String?
+  source                String     @default("WALK_IN") // WHATSAPP_LINK, WALK_IN
+  assignedSalespersonId String?
+  storeId               String
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  store                 Store      @relation(fields: [storeId], references: [id])
+  assignedSalesperson   User?      @relation("AssignedSalesperson", fields: [assignedSalespersonId], references: [id], onDelete: SetNull)
+
+  visits                Visit[]
+  followUps             FollowUp[]
+  sales                 Sale[]
+  assignmentHistory     AssignmentHistory[]
+}
+
+model Visit {
+  id                    String         @id @default(cuid())
+  visitorId             String         @unique // e.g. VST-2026-10001
+  customerId            String
+  storeId               String
+  registeredById        String?
+  assignedSalespersonId String?
+  stage                 String         @default("STAGE_1") // STAGE_1 (Pending completion), STAGE_2 (Completed)
+  productCategory       String?        @default("Multiple Products") // Backward compatibility
+  modelNumber           String?
+  requirements          String?
+  budget                String?        // Backward compatibility
+  budgetRange           String?        // Dropdown suggested range
+  budgetNotes           String?        // Custom notes about budget
+  purchaseTimeline      String?        // Immediate, Within 15 Days, Within 1 Month, Within 3 Months, Later, Not Decided
+  notes                 String?
+  remarks               String?        // Customer preferences, comparisons, discounts, special notes
+  estimatedValue        Float?         // Manual numeric amount in INR
+  quotationShared       Boolean        @default(false)
+  quotationNumber       String?
+  quotationDate         DateTime?
+  quotationAmount       Float?
+  quotationNotes        String?
+  followUp1Date         DateTime?
+  followUp1Outcome      String?
+  followUp2Date         DateTime?
+  followUp2Outcome      String?
+  nextFollowUpDate      DateTime?
+  followUpStatus        String?
+  visitDate             DateTime       @default(now())
+  isRepeatVisit         Boolean        @default(false)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  customer              Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  store                 Store          @relation(fields: [storeId], references: [id])
+  registeredBy          User?          @relation("RegisteredBy", fields: [registeredById], references: [id], onDelete: SetNull)
+  assignedSalesperson   User?          @relation("VisitSalesperson", fields: [assignedSalespersonId], references: [id], onDelete: SetNull)
+  products              VisitProduct[]
+  followUps             FollowUp[]
+  sales                 Sale[]
+}
+
+model VisitProduct {
+  id                 String   @id @default(cuid())
+  visitId            String
+  slNo               Int
+  productCategory    String   // Refrigerator, Washing Machine, Dishwasher, Built-in Oven, Microwave Oven, Cooktop, Chimney, Hob, Coffee Machine, Food Processor, Other
+  customProduct      String?  // If Other is selected
+  modelRequirement   String   // Specific model, multiple options, or requirement description
+  pdiCallNo          String?
+  installationCallNo String?
+  demoCallNo         String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  visit              Visit    @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model FollowUp {
+  id                String    @id @default(cuid())
+  customerId        String
+  visitId           String?
+  salespersonId     String
+  contactMethod     String    // Phone call, WhatsApp, Email, In-store visit, Other
+  outcome           String
+  notes             String
+  statusAtFollowUp  String
+  nextFollowUpDate  DateTime?
+  isCompleted       Boolean   @default(false)
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visit             Visit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  salesperson       User      @relation(fields: [salespersonId], references: [id])
+}
+
+model Sale {
+  id            String    @id @default(cuid())
+  customerId    String
+  visitId       String?
+  salespersonId String
+  storeId       String
+  productSold   String
+  category      String
+  invoiceNumber String?
+  amount        Float
+  purchaseDate  DateTime  @default(now())
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  visit         Visit?    @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  salesperson   User      @relation(fields: [salespersonId], references: [id])
+  store         Store     @relation(fields: [storeId], references: [id])
+}
+
+model AssignmentHistory {
+  id                    String    @id @default(cuid())
+  customerId            String
+  previousSalespersonId String?
+  newSalespersonId      String
+  assignedById          String
+  reason                String?
+  createdAt             DateTime  @default(now())
+
+  customer              Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  previousSalesperson   User?     @relation("PreviousSalesperson", fields: [previousSalespersonId], references: [id], onDelete: SetNull)
+  newSalesperson        User      @relation("NewSalesperson", fields: [newSalespersonId], references: [id])
+  assignedBy            User      @relation("AssignedBy", fields: [assignedById], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String   // LOGIN, LOGOUT, CREATE_USER, UPDATE_USER, DEACTIVATE_USER, REASSIGN_CUSTOMER, EXPORT_REPORT, MARK_PURCHASE
+  entityType String
+  entityId   String?
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model SystemSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @default(now())
+}

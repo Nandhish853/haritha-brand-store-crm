@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+/.pnp
+.pnp.js
+
+# Testing
+/coverage
+
+# Next.js build output
+.next/
+/out/
+
+# Production & Packaging Artifacts
+/build
+/Brand-Store-CRM-Final/
+*.zip
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# Local Environment Variables & Logs
+.env
+.env*.local
+*.log
+
+# SQLite local db files and backups
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db.backup*
+/backups/
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
